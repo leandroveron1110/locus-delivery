@@ -1,7 +1,4 @@
-// src/mini-back/infrastructure/network/base-delivery-api.ts
-
-import { apiDelete, apiGet, apiPatch } from "@/lib/apiFetch";
-// Agregar en src/mini-back/infrastructure/network/base-delivery-api.ts
+import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/apiFetch";
 
 export enum CommandAssignmentStatus {
   ASSIGNED = "ASSIGNED",
@@ -30,39 +27,6 @@ export interface DeliveryCommandAssignment {
   };
 }
 
-export interface DeliveryCommandV2WithAssignments extends DeliveryCommandV2 {
-  assignedCouriers: number;
-  paymentAmount: number | null;
-  assignments?: DeliveryCommandAssignment[];
-}
-
-/**
- * Asigna un cadete a un comando (sirve tanto cuando lo toma el cadete como cuando lo asigna la base).
- */
-export async function baseAssignCourierToCommand(
-  commandId: string,
-  courierId: string,
-): Promise<DeliveryCommandV2WithAssignments | null> {
-  return apiPatch<DeliveryCommandV2WithAssignments>(
-    `/delivery-commands-v2/${encodeURIComponent(commandId)}/assign-courier`,
-    { courierId },
-  );
-}
-
-/**
- * Actualiza el progreso del cadete sobre un pedido (yendo a buscar, retirado, entregado, liberado).
- */
-export async function updateCommandAssignmentProgress(
-  commandId: string,
-  courierId: string,
-  status: CommandAssignmentStatus,
-): Promise<DeliveryCommandV2WithAssignments | null> {
-  return apiPatch<DeliveryCommandV2WithAssignments>(
-    `/delivery-commands-v2/${encodeURIComponent(commandId)}/assignment-progress`,
-    { courierId, status },
-  );
-}
-
 export enum BusinessCommandStatusV2 {
   PENDING = "PENDING",
   QUOTE_REQUESTED = "QUOTE_REQUESTED",
@@ -84,7 +48,6 @@ export enum LogisticsCommandStatusV2 {
 
 /**
  * Representación completa de DeliveryCommandV2.
- *
  * Los campos DateTime del servidor se reciben como strings JSON.
  */
 export interface DeliveryCommandV2 {
@@ -103,8 +66,9 @@ export interface DeliveryCommandV2 {
   destinationAddress: string | null;
   destinationLatitude: number | null;
   destinationLongitude: number | null;
+  distanceKm: number | null;
 
-  zoneId: string | null;
+  nodeId: string | null;
   notes: string | null;
 
   quotedCost: number | null;
@@ -112,104 +76,120 @@ export interface DeliveryCommandV2 {
   failureReason: string | null;
 
   requiredCouriers: number;
+  assignedCouriers?: number;
+  paymentAmount?: number | null;
+  assignments?: DeliveryCommandAssignment[];
   isShareable: boolean;
 
   createdAt: string;
   updatedAt: string;
 }
 
-/**
- * Solicitud que espera una cotización de logística.
- *
- * Representa los campos que necesita el panel de la base.
- */
-export interface BaseUrgentQuote {
-  id: string;
-  businessId: string;
+export interface DistancePricingResult {
+  price: number;
+  basePrice: number;
 
-  orderId: string;
+  distanceKm: number;
+  measuredDistanceKm: number;
+  distanceCalculationMethod: string;
+  distanceAdjustmentKm: number;
 
-  originName: string | null;
-  originAddress: string | null;
-  destinationAddress: string | null;
+  demandLevel: string;
+  demandPercentage: number;
 
-  quotedCost: number | null;
+  weatherLevel: string;
+  weatherPercentage: number;
 
-  businessStatus: BusinessCommandStatusV2;
-  logisticsStatus: LogisticsCommandStatusV2;
+  appliedAdditionalPercentage: number;
 
-  destinationLatitude: string | null;
-  destinationLongitude: string | null;
-  originLatitude: string | null;
-  originLongitude: string | null;
+  configVersion: string;
+  calculatedAt: string;
 
-  requiredCouriers: number;
-  assignedCouriers: number;
-  isShareable: boolean;
-  notes: string;
+  originCoords: {
+    lat: number;
+    lng: number;
+  };
 
-  createdAt: string;
-  updatedAt?: string;
+  destinationCoords: {
+    lat: number;
+    lng: number;
+  };
 }
 
-/**
- * Despacho que está pendiente de gestión logística.
- */
-export interface BasePendingDispatch {
-  id: string;
-  businessId: string;
-  orderId?: string;
-
-  originName: string | null;
-  originAddress: string | null;
-  destinationAddress: string | null;
-  destinationLatitude: string | null;
-  destinationLongitude: string | null;
-  originLatitude: string | null;
-  originLongitude: string | null;
-
-  quotedCost: number | null;
-
-  requiredCouriers: number;
-  assignedCouriers: number;
-  isShareable: boolean;
-  notes: string;
-  businessStatus?: BusinessCommandStatusV2;
-  logisticsStatus: LogisticsCommandStatusV2;
-
-  createdAt: string;
-  updatedAt?: string;
+export interface PricingConditions {
+  demandLevel: "NORMAL" | "ELEVATED" | "HIGH" | "CRITICAL";
+  weatherLevel: "NORMAL" | "ADVERSE" | "VERY_ADVERSE";
+  serviceSuspended: boolean;
 }
 
-/**
- * Datos enviados al servidor para cotizar un pedido.
- */
+export const DEFAULT_PRICING_CONDITIONS: PricingConditions = {
+  demandLevel: "NORMAL",
+  weatherLevel: "NORMAL",
+  serviceSuspended: false,
+};
+
+export interface CalculateDistancePayload {
+  lat1: number;
+  lon1: number;
+  lat2: number;
+  lon2: number;
+  conditions: PricingConditions;
+}
+
+export type DeliveryCommandV2WithAssignments = DeliveryCommandV2;
+
 export interface BaseQuoteOrderInput {
   quotedCost: number;
 }
 
-/**
- * Respuesta genérica de una operación que modifica un comando.
- *
- * Se utiliza cuando el servidor devuelve el comando actualizado.
- */
 export type BaseDeliveryCommandResponse = DeliveryCommandV2;
+
+export async function baseAssignCourierToCommand(
+  commandId: string,
+  courierId: string,
+): Promise<DeliveryCommandV2WithAssignments | null> {
+  return apiPatch<DeliveryCommandV2WithAssignments>(
+    `/delivery-commands-v2/${encodeURIComponent(commandId)}/assign-courier`,
+    { courierId },
+  );
+}
+
+export async function calculateDistance(
+  payload: CalculateDistancePayload,
+): Promise<DistancePricingResult | null> {
+  const cal = await apiPost<DistancePricingResult>(
+    `/delivery-zones/calculate-distance`, payload
+  );
+
+  return cal
+}
+
+export async function updateCommandAssignmentProgress(
+  commandId: string,
+  courierId: string,
+  status: CommandAssignmentStatus,
+): Promise<DeliveryCommandV2WithAssignments | null> {
+  return apiPatch<DeliveryCommandV2WithAssignments>(
+    `/delivery-commands-v2/${encodeURIComponent(commandId)}/assignment-progress`,
+    { courierId, status },
+  );
+}
 
 /**
  * Obtiene las solicitudes pendientes de cotización.
  */
 export async function fetchBaseUrgentQuotes(
-  zoneId?: string,
-): Promise<BaseUrgentQuote[]> {
+  nodeId?: string,
+): Promise<DeliveryCommandV2[]> {
   const params = new URLSearchParams();
 
-  if (zoneId) {
-    params.set("zoneId", zoneId);
+  if (nodeId) {
+    params.set("nodeId", nodeId);
   }
 
   const query = params.size > 0 ? `?${params.toString()}` : "";
 
-  const result = await apiGet<BaseUrgentQuote[]>(
+  const result = await apiGet<DeliveryCommandV2[]>(
     `/delivery-commands-v2/panel/base/urgent-quotes${query}`,
   );
 
@@ -224,29 +204,23 @@ export async function fetchBaseDeleteAll() {
  * Obtiene los despachos pendientes de gestión logística.
  */
 export async function fetchBasePendingDispatches(
-  zoneId?: string,
-): Promise<BasePendingDispatch[]> {
+  nodeId?: string,
+): Promise<DeliveryCommandV2[]> {
   const params = new URLSearchParams();
 
-  if (zoneId) {
-    params.set("zoneId", zoneId);
+  if (nodeId) {
+    params.set("nodeId", nodeId);
   }
 
   const query = params.size > 0 ? `?${params.toString()}` : "";
 
-  const result = await apiGet<BasePendingDispatch[]>(
+  const result = await apiGet<DeliveryCommandV2[]>(
     `/delivery-commands-v2/panel/base/pending-dispatches${query}`,
   );
 
   return result ?? [];
 }
 
-/**
- * Registra o actualiza la cotización de un pedido.
- *
- * La posibilidad de modificar una cotización existente
- * depende de las reglas que aplique el backend.
- */
 export async function baseQuoteOrder(
   id: string,
   quotedCost: number,
@@ -261,9 +235,6 @@ export async function baseQuoteOrder(
   );
 }
 
-/**
- * Acepta un despacho.
- */
 export async function baseAcceptDispatch(
   id: string,
 ): Promise<BaseDeliveryCommandResponse | null> {
@@ -272,9 +243,6 @@ export async function baseAcceptDispatch(
   );
 }
 
-/**
- * Acepta un despacho.
- */
 export async function baseAssignedDispatch(
   id: string,
 ): Promise<BaseDeliveryCommandResponse | null> {
