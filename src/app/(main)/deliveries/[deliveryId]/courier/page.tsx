@@ -2,7 +2,6 @@
 
 import { useParams } from "next/navigation";
 import Loader from "@/features/common/ui/Loader/Loader";
-import BaseDeliveryPanelV2 from "@/features/base/BaseDeliveryPanelV2";
 import { CouriersPage } from "@/features/courier/CouriersPage";
 
 export default function DeliveryOrdersPage() {
