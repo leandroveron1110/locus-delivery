@@ -180,7 +180,7 @@ export function DispatchSummary({ data, loading }: DispatchSummaryProps) {
   const stopsUnquoted = activeStops.filter((s) => s.quotedCost === null).length;
 
   const stopsUnassigned = activeStops.filter(
-    (s) => getStopStatus(s) === "PENDING" || !s.delivery?.activeCourier?.id,
+    (s) => getStopStatus(s) === "PENDING" || !s.delivery?.courierId,
   ).length;
 
   const stopsNoAddress = activeStops.filter(
@@ -192,7 +192,7 @@ export function DispatchSummary({ data, loading }: DispatchSummaryProps) {
     (s) =>
       s.quotedCost === null ||
       getStopStatus(s) === "PENDING" ||
-      !s.delivery?.activeCourier?.id ||
+      !s.delivery?.courierId ||
       !s.destination?.address?.trim(),
   ).length;
 

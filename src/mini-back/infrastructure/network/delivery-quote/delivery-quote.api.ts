@@ -46,7 +46,7 @@ export async function fetchDeliveryQuoteFromApi(
   };
 
   const result = await apiPost<FetchDeliveryQuoteResponse>(
-    "/api/delivery/quote",
+    "/delivery-zones/calculate-distance",
     {
       businessId: req.businessId,
       storeAddressId: req.storeAddressId,
