@@ -12,7 +12,7 @@ import {
 
 import { DispatchHeader } from "./components/DispatchHeader";
 import { DispatchSummary } from "./components/DispatchSummary";
-import { DeliveryCommandsTable } from "./components/commands/DeliveryCommandsTable";
+import { DeliveryCommandsTable } from "./components/commands/table/DeliveryCommandsTable";
 
 import {
   CreateLogisticsOrigin,

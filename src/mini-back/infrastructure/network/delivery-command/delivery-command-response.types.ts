@@ -45,12 +45,10 @@ export interface DeliveryDestination {
 
 export interface DeliveryStopExecution {
   status: DeliveryStopStatus;
-
-  activeCourier: {
-    id: string;
-    fullName: string;
-    phone: string;
-  } | null;
+  courierId: string | null;
+  courierName: string | null;
+  courierPhone: string | null;
+  courierNumber: number | null;
 }
 
 export interface DeliveryCommandListItem {
@@ -62,8 +60,8 @@ export interface DeliveryCommandListItem {
   logisticsStatus: DeliveryCommandStatus;
   businessStatus: string;
 
-  logisticsOriginId: string | null, 
-  businessId: string | null,
+  logisticsOriginId: string | null;
+  businessId: string | null;
 
   // Fechas
   createdAt: string;

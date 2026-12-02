@@ -60,9 +60,7 @@ function getNodePositionsForLeaflet(
 
   return rings
     .filter((ring) => Array.isArray(ring) && ring.length >= 3)
-    .map((ring) =>
-      ring.map(([lng, lat]) => [lat, lng] as [number, number]),
-    );
+    .map((ring) => ring.map(([lng, lat]) => [lat, lng] as [number, number]));
 }
 
 // ============================================================
@@ -98,7 +96,9 @@ function isPointOnSegment(
 
   // Proyección sobre el segmento, acotada a [0, lenSq]
   const dot = px * dx + py * dy;
-  return dot >= -eps * Math.sqrt(lenSq) && dot <= lenSq + eps * Math.sqrt(lenSq);
+  return (
+    dot >= -eps * Math.sqrt(lenSq) && dot <= lenSq + eps * Math.sqrt(lenSq)
+  );
 }
 
 function isPointInRing(
@@ -415,13 +415,15 @@ export default function LogisticsOriginMapPicker({
               </p>
               {matchingNodes.length > 1 && (
                 <p className="text-[10px] text-amber-300">
-                  {matchingNodes.length} nodos coinciden en este punto. Podés cambiarlo en el selector o haciendo clic en otro polígono.
+                  {matchingNodes.length} nodos coinciden en este punto. Podés
+                  cambiarlo en el selector o haciendo clic en otro polígono.
                 </p>
               )}
             </div>
           ) : (
             <p className="text-amber-300">
-              Ubicación marcada fuera de polígonos activos. Seleccioná un nodo en el panel o hacé clic sobre un polígono.
+              Ubicación marcada fuera de polígonos activos. Seleccioná un nodo
+              en el panel o hacé clic sobre un polígono.
             </p>
           )
         ) : (

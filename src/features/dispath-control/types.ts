@@ -49,11 +49,10 @@ export interface DeliveryDestination {
 
 export interface DeliveryStopExecution {
   status: DeliveryStopStatus;
-  activeCourier: {
-    id: string;
-    fullName: string;
-    phone: string;
-  } | null;
+  courierId: string | null;
+  courierName: string | null;
+  courierPhone: string | null;
+  courierNumber: number | null;
 }
 
 /** Una fila representa un Command y, cuando existe, uno de sus Stops. */
