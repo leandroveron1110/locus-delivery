@@ -1,6 +1,6 @@
 // src/data/location-search-data.ts
 
-import { LocationSuggestion } from "@/mini-back/core/delivery-core/public";
+import { LocationSuggestion } from "@/utils/delivery.types";
 import { LOCATION_ALIASES } from "./location-aliases";
 import { STREET_SUGGESTIONS } from "./street-suggestions";
 
