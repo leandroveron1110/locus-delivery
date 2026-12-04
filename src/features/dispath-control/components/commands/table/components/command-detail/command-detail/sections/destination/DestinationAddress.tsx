@@ -1,9 +1,20 @@
+
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { RefObject, KeyboardEvent, MouseEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type {
+  RefObject,
+  KeyboardEvent,
+  MouseEvent,
+} from "react";
 import dynamic from "next/dynamic";
-import { EsriProvider } from "leaflet-geosearch";
+
 import {
   MapPin,
   Search,
@@ -19,6 +30,12 @@ import {
 import { inputCls } from "../../constants";
 import { searchLocation } from "@/utils/search-location";
 
+import {
+  resolveDeliveryAddress,
+  saveVerifiedDeliveryAddress,
+  isDeliveryCoordinatesInsideCdu,
+} from "@/mini-back/orchestrators/delivery-address/delivery-address.orchestrator";
+
 const DestinationMapPicker = dynamic(
   () => import("./DestinationMapPicker"),
   {
@@ -28,13 +45,15 @@ const DestinationMapPicker = dynamic(
         Cargando mapa...
       </div>
     ),
-  }
+  },
 );
 
 export interface DestinationCoordinates {
   latitude: number;
   longitude: number;
 }
+
+type ResolvedSource = "LOCAL" | "ESRI" | null;
 
 interface Props {
   value: string;
@@ -43,29 +62,20 @@ interface Props {
   confirmed?: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
   onChange: (value: string) => void;
-  onLocationFound: (location: DestinationCoordinates | null) => void;
-  onNodeSelect: (id: string | null, name: string | null) => void;
+  onLocationFound: (
+    location: DestinationCoordinates | null,
+  ) => void;
+  onNodeSelect: (
+    id: string | null,
+    name: string | null,
+  ) => void;
   onConfirm?: (confirmed: boolean) => void;
 }
 
-// Límites de Concepción del Uruguay
-const CDU_BOUNDS = {
-  minLat: -32.545,
-  maxLat: -32.425,
-  minLon: -58.32,
-  maxLon: -58.175,
-};
-
-const CDU_CENTER: [number, number] = [-32.4846, -58.2321];
-
-function isInsideCdu(lat: number, lon: number): boolean {
-  return (
-    lat >= CDU_BOUNDS.minLat &&
-    lat <= CDU_BOUNDS.maxLat &&
-    lon >= CDU_BOUNDS.minLon &&
-    lon <= CDU_BOUNDS.maxLon
-  );
-}
+const CDU_CENTER: [number, number] = [
+  -32.4846,
+  -58.2321,
+];
 
 export function DestinationAddress({
   value,
@@ -81,37 +91,30 @@ export function DestinationAddress({
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [searching, setSearching] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [manualAdjusted, setManualAdjusted] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  const [resolvedSource, setResolvedSource] =
+    useState<ResolvedSource>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const providerRef = useRef<EsriProvider | null>(null);
+  const requestIdRef = useRef(0);
 
   const results = useMemo(
     () => searchLocation(value).slice(0, 6),
-    [value]
+    [value],
   );
 
-  const showSuggestions = isOpen && value.trim().length > 0;
+  const showSuggestions =
+    isOpen && value.trim().length > 0;
+
   const hasLocation = location !== null;
 
-  if (!providerRef.current) {
-    providerRef.current = new EsriProvider({
-      params: {
-        searchExtent: JSON.stringify({
-          xmin: CDU_BOUNDS.minLon,
-          ymin: CDU_BOUNDS.minLat,
-          xmax: CDU_BOUNDS.maxLon,
-          ymax: CDU_BOUNDS.maxLat,
-          spatialReference: { wkid: 4326 },
-        }),
-      },
-    });
-  }
-
   useEffect(() => {
-    const handleOutsideClick = (event: globalThis.MouseEvent) => {
+    const handleOutsideClick = (
+      event: globalThis.MouseEvent,
+    ) => {
       if (
         containerRef.current &&
         !containerRef.current.contains(event.target as Node)
@@ -120,15 +123,28 @@ export function DestinationAddress({
       }
     };
 
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
+    document.addEventListener(
+      "mousedown",
+      handleOutsideClick,
+    );
+
+    return () => {
+      document.removeEventListener(
+        "mousedown",
+        handleOutsideClick,
+      );
+    };
   }, []);
 
   const resetLocationState = useCallback(() => {
+    requestIdRef.current += 1;
+
     onLocationFound(null);
     onNodeSelect(null, null);
     onConfirm?.(false);
+
     setManualAdjusted(false);
+    setResolvedSource(null);
     setMapOpen(false);
     setError(null);
   }, [onLocationFound, onNodeSelect, onConfirm]);
@@ -139,7 +155,7 @@ export function DestinationAddress({
       resetLocationState();
       setActiveIndex(0);
     },
-    [onChange, resetLocationState]
+    [onChange, resetLocationState],
   );
 
   const runSearchAddress = useCallback(
@@ -147,65 +163,81 @@ export function DestinationAddress({
       const raw = rawInput.trim();
 
       if (!raw) {
-        setError("Escribí una dirección o barrio para buscar.");
+        setError(
+          "Escribí una dirección o barrio para buscar.",
+        );
         return;
       }
 
+      const requestId = ++requestIdRef.current;
+
       setError(null);
       setManualAdjusted(false);
+      setResolvedSource(null);
       onConfirm?.(false);
-      setSearching(true);
       onLocationFound(null);
+      onNodeSelect(null, null);
+
+      setSearching(true);
 
       try {
-        const clean = raw
-          .replace(
-            /concepción del uruguay|concepcion del uruguay|entre ríos|entre rios|argentina/gi,
-            ""
-          )
-          .replace(/,\s*$/, "")
-          .trim();
+        const result =
+          await resolveDeliveryAddress(raw);
 
-        const query = `${clean || raw}, Concepción del Uruguay, Entre Ríos, Argentina`;
-        const response = await providerRef.current?.search({ query });
+        // Evita que una búsqueda anterior reemplace
+        // el resultado de una dirección más reciente.
+        if (requestId !== requestIdRef.current) {
+          return;
+        }
 
-        const match = (response ?? []).find((item) => {
-          const lat = Number(item.y);
-          const lon = Number(item.x);
-
-          return (
-            Number.isFinite(lat) &&
-            Number.isFinite(lon) &&
-            isInsideCdu(lat, lon)
-          );
-        });
-
-        if (!match) {
+        if (!result.success) {
           setMapOpen(false);
+
           setError(
-            "No encontramos esa ubicación en Concepción del Uruguay. Revisá el texto o abrí el mapa para marcarla."
+            result.reason === "EMPTY"
+              ? "Escribí una dirección para buscar."
+              : result.reason === "NOT_FOUND"
+                ? "No encontramos esa ubicación. Revisá el texto o marcala en el mapa."
+                : "Error al consultar la ubicación. Reintentá o marcala en el mapa.",
+          );
+
+          return;
+        }
+
+        const coordinates = result.coordinates;
+
+        if (
+          !isDeliveryCoordinatesInsideCdu(
+            coordinates.latitude,
+            coordinates.longitude,
+          )
+        ) {
+          setError(
+            "La ubicación encontrada está fuera de Concepción del Uruguay.",
           );
           return;
         }
 
-        onLocationFound({
-          latitude: Number(match.y),
-          longitude: Number(match.x),
-        });
-        // Queda colapsado por defecto para no frenar el flujo rápido;
-        // se abre con un clic solo si hace falta acomodar el punto.
+        onLocationFound(coordinates);
+        setResolvedSource(result.source);
         setMapOpen(false);
         setIsOpen(false);
       } catch {
+        if (requestId !== requestIdRef.current) {
+          return;
+        }
+
         setMapOpen(false);
         setError(
-          "Error al consultar ubicación. Reintentá o marcá en el mapa."
+          "No se pudo resolver la dirección. Podés reintentar o marcarla en el mapa.",
         );
       } finally {
-        setSearching(false);
+        if (requestId === requestIdRef.current) {
+          setSearching(false);
+        }
       }
     },
-    [onLocationFound, onConfirm]
+    [onLocationFound, onNodeSelect, onConfirm],
   );
 
   const selectSuggestion = useCallback(
@@ -214,13 +246,17 @@ export function DestinationAddress({
       resetLocationState();
       setActiveIndex(0);
       setIsOpen(false);
+
       void runSearchAddress(name);
     },
-    [onChange, resetLocationState, runSearchAddress]
+    [onChange, resetLocationState, runSearchAddress],
   );
 
-  const handleClear = (event: MouseEvent<HTMLButtonElement>) => {
+  const handleClear = (
+    event: MouseEvent<HTMLButtonElement>,
+  ) => {
     event.preventDefault();
+
     handleChange("");
     setIsOpen(true);
     inputRef.current?.focus();
@@ -228,26 +264,71 @@ export function DestinationAddress({
 
   const handleMapLocationChange = useCallback(
     (latitude: number, longitude: number) => {
-      if (!isInsideCdu(latitude, longitude)) {
-        setError("El punto marcado está fuera de Concepción del Uruguay.");
+      if (
+        !isDeliveryCoordinatesInsideCdu(
+          latitude,
+          longitude,
+        )
+      ) {
+        setError(
+          "El punto marcado está fuera de Concepción del Uruguay.",
+        );
         return;
       }
 
       setError(null);
       setManualAdjusted(true);
+      setResolvedSource(null);
       onConfirm?.(false);
-      onLocationFound({ latitude, longitude });
+
+      onLocationFound({
+        latitude,
+        longitude,
+      });
     },
-    [onLocationFound, onConfirm]
+    [onLocationFound, onConfirm],
   );
 
-  const handleConfirmClick = () => {
-    if (!hasLocation) return;
-    onConfirm?.(true);
-    setMapOpen(false);
-  };
+  const handleConfirmClick = useCallback(async () => {
+    if (!location || !value.trim() || saving) {
+      return;
+    }
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    setError(null);
+    setSaving(true);
+
+    try {
+      // Una dirección que vino del caché local y no fue
+      // modificada no necesita volver a guardarse.
+      if (manualAdjusted || resolvedSource === "ESRI") {
+        await saveVerifiedDeliveryAddress(
+          value,
+          location,
+          manualAdjusted ? "MANUAL" : "ESRI",
+        );
+      }
+
+      onConfirm?.(true);
+      setMapOpen(false);
+    } catch {
+      setError(
+        "No se pudo guardar la ubicación verificada. Reintentá.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }, [
+    location,
+    value,
+    saving,
+    manualAdjusted,
+    resolvedSource,
+    onConfirm,
+  ]);
+
+  const handleKeyDown = (
+    event: KeyboardEvent<HTMLInputElement>,
+  ) => {
     if (event.key === "Escape") {
       setIsOpen(false);
       return;
@@ -256,19 +337,30 @@ export function DestinationAddress({
     if (showSuggestions && results.length > 0) {
       if (event.key === "ArrowDown") {
         event.preventDefault();
-        setActiveIndex((prev) => Math.min(prev + 1, results.length - 1));
+
+        setActiveIndex((prev) =>
+          Math.min(prev + 1, results.length - 1),
+        );
+
         return;
       }
 
       if (event.key === "ArrowUp") {
         event.preventDefault();
-        setActiveIndex((prev) => Math.max(prev - 1, 0));
+
+        setActiveIndex((prev) =>
+          Math.max(prev - 1, 0),
+        );
+
         return;
       }
 
       if (event.key === "Enter") {
         event.preventDefault();
-        const chosen = results[activeIndex]?.name ?? results[0].name;
+
+        const chosen =
+          results[activeIndex]?.name ?? results[0].name;
+
         selectSuggestion(chosen);
         return;
       }
@@ -276,8 +368,9 @@ export function DestinationAddress({
 
     if (event.key === "Enter" && !searching && value.trim()) {
       event.preventDefault();
+
       if (hasLocation && !confirmed && onConfirm) {
-        handleConfirmClick();
+        void handleConfirmClick();
       } else {
         void runSearchAddress(value);
       }
@@ -324,7 +417,9 @@ export function DestinationAddress({
           {value && (
             <button
               type="button"
-              onMouseDown={(event) => event.preventDefault()}
+              onMouseDown={(event) =>
+                event.preventDefault()
+              }
               onClick={handleClear}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white"
               title="Limpiar dirección"
@@ -345,7 +440,7 @@ export function DestinationAddress({
             <>
               <div className="border-b border-white/[0.06] px-3 py-1.5">
                 <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-                  Enter ubica directo · {results.length}
+                  Coincidencias locales · {results.length}
                 </span>
               </div>
 
@@ -360,10 +455,16 @@ export function DestinationAddress({
                     type="button"
                     role="option"
                     aria-selected={active}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => selectSuggestion(result.name)}
+                    onMouseDown={(event) =>
+                      event.preventDefault()
+                    }
+                    onClick={() =>
+                      selectSuggestion(result.name)
+                    }
                     className={`flex w-full items-center gap-2.5 border-b border-white/[0.04] px-3 py-2 text-left last:border-0 ${
-                      active ? "bg-cyan-500/10" : "hover:bg-white/[0.04]"
+                      active
+                        ? "bg-cyan-500/10"
+                        : "hover:bg-white/[0.04]"
                     }`}
                   >
                     <div
@@ -373,37 +474,49 @@ export function DestinationAddress({
                           : "bg-cyan-500/10 text-cyan-300"
                       }`}
                     >
-                      {isBarrio ? <Building size={14} /> : <MapPin size={14} />}
+                      {isBarrio ? (
+                        <Building size={14} />
+                      ) : (
+                        <MapPin size={14} />
+                      )}
                     </div>
 
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-semibold text-zinc-100">
                         {result.name}
                       </p>
+
                       <p className="text-[10px] text-zinc-500">
                         {isBarrio ? "Barrio" : "Calle"}
                       </p>
                     </div>
 
-                    <span className="text-[10px] text-zinc-500">Enter ↵</span>
+                    <span className="text-[10px] text-zinc-500">
+                      Enter ↵
+                    </span>
                   </button>
                 );
               })}
             </>
           ) : (
             <div className="flex items-start gap-2 px-3 py-2.5">
-              <MapPin size={14} className="mt-0.5 shrink-0 text-amber-400" />
+              <MapPin
+                size={14}
+                className="mt-0.5 shrink-0 text-amber-400"
+              />
+
               <p className="text-[11px] text-zinc-400">
                 Sin coincidencias locales. Presioná{" "}
-                <span className="font-semibold text-zinc-200">Enter</span> para
-                ubicar lo escrito.
+                <span className="font-semibold text-zinc-200">
+                  Enter
+                </span>{" "}
+                para ubicar lo escrito.
               </p>
             </div>
           )}
         </div>
       )}
 
-      {/* Acción principal: buscar si no hay ubicación, o confirmar + ver mapa si ya se ubicó */}
       {!hasLocation ? (
         <button
           type="button"
@@ -428,15 +541,25 @@ export function DestinationAddress({
           {onConfirm && (
             <button
               type="button"
-              onClick={handleConfirmClick}
-              className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border text-xs font-semibold transition ${
+              onClick={() => void handleConfirmClick()}
+              disabled={saving}
+              className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border text-xs font-semibold transition disabled:opacity-50 ${
                 confirmed
                   ? "border-emerald-400/40 bg-emerald-500/20 text-emerald-200"
                   : "border-emerald-400/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
               }`}
             >
-              <Check size={14} />
-              {confirmed ? "Confirmada" : "Confirmar"}
+              {saving ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <Check size={14} />
+              )}
+
+              {saving
+                ? "Guardando..."
+                : confirmed
+                  ? "Confirmada"
+                  : "Confirmar"}
             </button>
           )}
 
@@ -444,9 +567,18 @@ export function DestinationAddress({
             type="button"
             onClick={() => setMapOpen((prev) => !prev)}
             className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-zinc-200 transition hover:bg-white/[0.08]"
-            title={mapOpen ? "Ocultar mapa" : "Ver y acomodar en mapa"}
+            title={
+              mapOpen
+                ? "Ocultar mapa"
+                : "Ver y acomodar en mapa"
+            }
           >
-            {mapOpen ? <EyeOff size={14} /> : <Eye size={14} />}
+            {mapOpen ? (
+              <EyeOff size={14} />
+            ) : (
+              <Eye size={14} />
+            )}
+
             <span>{mapOpen ? "Ocultar" : "Mapa"}</span>
           </button>
 
@@ -465,16 +597,21 @@ export function DestinationAddress({
       {hasLocation && (
         <p
           className={`flex items-center gap-1 text-[11px] ${
-            confirmed ? "text-emerald-400" : "text-cyan-300"
+            confirmed
+              ? "text-emerald-400"
+              : "text-cyan-300"
           }`}
         >
           <MapPin size={12} className="shrink-0" />
+
           <span>
             {confirmed
-              ? "Dirección confirmada para cotizar."
+              ? "Dirección confirmada y ubicación verificada."
               : manualAdjusted
-                ? "Punto acomodado. Confirmá para cotizar."
-                : "Ubicada. Confirmá o abrí Mapa si necesitás acomodar."}
+                ? "Punto acomodado manualmente. Confirmá para guardar."
+                : resolvedSource === "LOCAL"
+                  ? "Dirección recuperada de ubicaciones verificadas."
+                  : "Ubicada. Confirmá o abrí Mapa si necesitás acomodar."}
           </span>
         </p>
       )}

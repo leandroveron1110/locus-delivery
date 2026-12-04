@@ -15,6 +15,7 @@ import { CommandHeader } from "./sections/CommandHeader";
 import { CourierSection } from "./sections/CourierSection";
 import { DestinationSection } from "./sections/DestinationSection";
 import { TechnicalDetailsSection } from "./sections/TechnicalDetailsSection";
+import { quoteDelivery } from "@/mini-back/orchestrators/quote-delivery/quote-delivery.service";
 
 export type {
   UpdateCommandLogisticsPayload,
@@ -24,6 +25,7 @@ export function DeliveryCommandDetailModal({
   item,
   open,
   couriers = [],
+  deliveryCompanyId,
   onClose,
   onAccept,
   onReject,
@@ -35,6 +37,7 @@ export function DeliveryCommandDetailModal({
   const [address, setAddress] = useState("");
   const [distanceKm, setDistanceKm] = useState("");
   const [quotedCost, setQuotedCost] = useState("");
+  const [paymentAmount, setPaymentAmount] = useState("");
   const [commandNotes, setCommandNotes] = useState("");
 
   const [editingCourier, setEditingCourier] = useState(false);
@@ -58,6 +61,7 @@ export function DeliveryCommandDetailModal({
     setDistanceKm(item.distanceKm != null ? String(item.distanceKm) : "");
     setQuotedCost(item.quotedCost != null ? String(item.quotedCost) : "");
     setCommandNotes(item.commandNotes ?? "");
+    setPaymentAmount(String(item.paymentAmount) ?? "");
     setEditingCourier(false);
     setSelectedCourierId("");
     setCourierSearch("");
@@ -198,8 +202,26 @@ export function DeliveryCommandDetailModal({
     await onReassign?.(item.commandId, item.stopId);
   };
 
-  const onLocationFound = (location: DestinationCoordinates | null) => { 
+  const onLocationFound = async (location: DestinationCoordinates | null) => { 
     setLocation(location);
+    if(location && item) {
+      const cotizacion = await quoteDelivery({
+        origin: {
+          latitude: item.origin.latitude,
+          longitude: item.origin.longitude,
+        },
+        destination: location,
+        conditions: {
+          demandLevel: "NORMAL",
+          weatherLevel: "NORMAL",
+          serviceSuspended: false,
+        },
+      });
+
+      setDistanceKm(String(cotizacion.distanceKm.toFixed(2)));
+      setQuotedCost(String(cotizacion.price));
+
+    }
   }
 
   const handleConfirmCourierForm = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -272,10 +294,13 @@ export function DeliveryCommandDetailModal({
           <DestinationSection
             item={item}
             address={address}
+            deliveryCompanyId={deliveryCompanyId}
             distanceKm={distanceKm}
             quotedCost={quotedCost}
             commandNotes={commandNotes}
             location={location}
+            paymentAmount={paymentAmount}
+            onPaymentAmountChange={setPaymentAmount}
             onLocationFound={onLocationFound}
             hasChanges={hasChanges}
             validationError={validationError}

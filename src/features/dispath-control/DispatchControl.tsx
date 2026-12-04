@@ -30,7 +30,6 @@ import { logisticsOriginOrchestrator } from "@/mini-back/orchestrators/logistics
 import { CreateLogisticsOriginInput } from "@/mini-back/core/logistics-origin-core/public";
 import ControlNodesMap from "./components/control-nodes/ControlNodesMap";
 
-
 interface DispatchControlProps {
   deliveryCompanyId: string;
 }
@@ -134,9 +133,7 @@ export default function DispatchControl({
     setShowCreateOrigin(true);
   };
 
-  const handleCreateOrigin = async (
-    payload: CreateLogisticsOriginPayload,
-  ) => {
+  const handleCreateOrigin = async (payload: CreateLogisticsOriginPayload) => {
     setOriginError(null);
     setCreatingOrigin(true);
 
@@ -211,10 +208,7 @@ export default function DispatchControl({
               disabled={loading}
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 text-xs text-zinc-300 transition hover:bg-white/[0.07] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <RefreshCw
-                size={13}
-                className={loading ? "animate-spin" : ""}
-              />
+              <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
               Actualizar
             </button>
 
@@ -229,7 +223,6 @@ export default function DispatchControl({
             >
               <PackagePlus size={14} />
               Pedido rápido
-
               <kbd className="hidden rounded border border-cyan-400/25 bg-[#07111b]/80 px-1.5 py-0.5 font-mono text-[10px] text-cyan-200 sm:inline">
                 Alt+Q
               </kbd>
@@ -267,16 +260,16 @@ export default function DispatchControl({
         <DispatchSummary data={data} loading={loading} />
 
         <ControlNodesMap
-  initialPosition={[-32.4846, -58.2329]}
-  selectedNodeId={""}
-  deliveryCompanyId={deliveryCompanyId}
-  onNodeClick={(node) => {
-  }}
-/>
+          initialPosition={[-32.4846, -58.2329]}
+          selectedNodeId={""}
+          deliveryCompanyId={deliveryCompanyId}
+          onNodeClick={(node) => {}}
+        />
 
         {/* TABLA PRINCIPAL */}
         <DeliveryCommandsTable
           items={data?.items ?? []}
+          deliveryCompanyId={deliveryCompanyId}
           loading={loading}
         />
 

@@ -19,6 +19,7 @@ export interface UpdateCommandLogisticsPayload {
 export interface DeliveryCommandDetailProps {
   item: DeliveryCommandListItem | null;
   open: boolean;
+  deliveryCompanyId: string | null;
   couriers?: CourierOption[];
   onClose: () => void;
   onAccept?: (commandId: string) => void | Promise<void>;
@@ -56,9 +57,12 @@ export interface DestinationSectionProps {
   distanceKm: string;
   quotedCost: string;
   commandNotes: string;
+  deliveryCompanyId: string | null;
   hasChanges: boolean;
   validationError: string;
   location: DestinationCoordinates | null;
+  paymentAmount: string;
+  onPaymentAmountChange: (value: string) => void;
   onLocationFound: (location: DestinationCoordinates | null) => void;
   onSaveLogistics?: (payload: UpdateCommandLogisticsPayload) => void | Promise<void>;
   onAddressChange: (value: string) => void;

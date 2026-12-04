@@ -1,6 +1,11 @@
+import {
+  CalculateDeliveryPriceService,
+  DEFAULT_PRICING_CONFIG,
+} from "@/mini-back/core/delivery-pricing-core/public";
 import { deliveryQuoteMemoryCache } from "@/mini-back/infrastructure/cache/delivery-quote.memory-cache";
 import { deliveryQuoteRepository } from "@/mini-back/infrastructure/dexie/repository/delivery-quote.repository";
 import type { LocalDeliveryQuote } from "@/mini-back/infrastructure/dexie/schemas/local-delivery-quote";
+import { PricingConditions } from "@/mini-back/infrastructure/network/base-delivery-api";
 import {
   fetchDeliveryQuoteFromApi,
   FetchDeliveryQuoteRequest,
@@ -17,9 +22,7 @@ export function buildDeliveryQuoteCacheKey(cmd: QuoteDeliveryCommand): string {
   const suspended = cmd.conditions?.serviceSuspended ?? false;
 
   const destKey = `${cmd.destination.latitude.toFixed(6)},${cmd.destination.longitude.toFixed(6)}`;
-  const originKey = cmd.origin
-    ? `${cmd.origin.latitude.toFixed(6)},${cmd.origin.longitude.toFixed(6)}`
-    : `${cmd.businessId ?? ""}:${cmd.storeAddressId ?? ""}`;
+  const originKey = `${cmd.origin.latitude.toFixed(6)},${cmd.origin.longitude.toFixed(6)}`;
   const versionKey = cmd.configVersion ?? "default";
 
   return `${originKey}->${destKey}|${demand}|${weather}|${suspended}|${versionKey}`;
@@ -27,7 +30,7 @@ export function buildDeliveryQuoteCacheKey(cmd: QuoteDeliveryCommand): string {
 
 export async function quoteDelivery(
   cmd: QuoteDeliveryCommand,
-//   signal?: AbortSignal,
+  //   signal?: AbortSignal,
 ): Promise<LocalDeliveryQuote> {
   const cacheKey = buildDeliveryQuoteCacheKey(cmd);
 
@@ -68,4 +71,21 @@ export async function quoteDelivery(
   await deliveryQuoteRepository.save(record);
 
   return record;
+}
+
+export function destinationDistance(distanceKm: number): number {
+  const pricingCalculator = new CalculateDeliveryPriceService();
+
+  const pricingConditions: PricingConditions = {
+    demandLevel: "NORMAL",
+    weatherLevel: "NORMAL",
+    serviceSuspended: false,
+  };
+
+  const result = pricingCalculator.execute({
+    distanceKm,
+    config: DEFAULT_PRICING_CONFIG,
+    conditions: pricingConditions,
+  });
+  return result.price;
 }

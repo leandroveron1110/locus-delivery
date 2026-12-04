@@ -12,9 +12,7 @@ export interface PricingConditionsInput {
 }
 
 export interface FetchDeliveryQuoteRequest {
-  businessId?: string;
-  storeAddressId?: string;
-  origin?: DestinationCoordinates | null;
+  origin: DestinationCoordinates;
   destination: DestinationCoordinates;
   conditions?: PricingConditionsInput;
 }
@@ -48,14 +46,10 @@ export async function fetchDeliveryQuoteFromApi(
   const result = await apiPost<FetchDeliveryQuoteResponse>(
     "/delivery-zones/calculate-distance",
     {
-      businessId: req.businessId,
-      storeAddressId: req.storeAddressId,
-      originLat: req.origin?.latitude,
-      originLng: req.origin?.longitude,
-      destinationLat: req.destination.latitude,
-      destinationLng: req.destination.longitude,
-      clientLat: req.destination.latitude,
-      clientLng: req.destination.longitude,
+      lat1: req.origin.latitude,
+      lon1: req.origin.longitude,
+      lat2: req.destination.latitude,
+      lon2: req.destination.longitude,
       conditions,
     },
   );

@@ -21,6 +21,7 @@ type Filter = "PENDING" | "ALL";
 
 interface Props {
   items: DeliveryCommandListItem[];
+  deliveryCompanyId: string | null;
   loading?: boolean;
   busy?: boolean;
   onAccept?: (commandId: string) => void | Promise<void>;
@@ -90,6 +91,7 @@ export function DeliveryCommandsTable({
   items,
   loading = false,
   busy = false,
+  deliveryCompanyId,
   onAccept,
   onReject,
   onCancel,
@@ -606,6 +608,7 @@ export function DeliveryCommandsTable({
 
       <DeliveryCommandDetailModal
         item={selectedItem}
+        deliveryCompanyId={deliveryCompanyId}
         open={Boolean(selectedItem)}
         // busy={busy}
         onClose={() => setSelectedRowKey(null)}

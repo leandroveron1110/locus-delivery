@@ -11,11 +11,13 @@ import {
   LocalDeliveryQuote,
   DELIVERY_QUOTE_STORE,
 } from "./schemas/local-delivery-quote";
+import { DELIVERY_ADDRESS_STORE, LocalDeliveryAddress } from "./schemas/local-delivery-address";
 
 export class HunayDB extends Dexie {
   logisticsOrigin!: Table<LocalLogisticsOrigin>;
   logisticsNodes!: Table<LocalLogisticsNode, string>;
   deliveryQuotes!: Table<LocalDeliveryQuote, string>;
+  deliveryAddresses!: Table<LocalDeliveryAddress, string>;
 
   constructor() {
     super("HunayBusinessDB");
@@ -24,6 +26,7 @@ export class HunayDB extends Dexie {
       logisticsOrigin: LOGISTICS_ORIGIN_STORE,
       logisticsNodes: LOGISTICS_NODE_STORE,
       deliveryQuotes: DELIVERY_QUOTE_STORE,
+      deliveryAddresses: DELIVERY_ADDRESS_STORE,
     });
   }
 }
