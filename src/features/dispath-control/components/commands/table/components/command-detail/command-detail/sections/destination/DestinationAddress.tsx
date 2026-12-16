@@ -8,11 +8,13 @@ import {
   useRef,
   useState,
 } from "react";
+
 import type {
   RefObject,
   KeyboardEvent,
   MouseEvent,
 } from "react";
+
 import dynamic from "next/dynamic";
 
 import {
@@ -29,6 +31,7 @@ import {
 
 import { inputCls } from "../../constants";
 import { searchLocation } from "@/utils/search-location";
+import type { LocationSuggestion } from "@/utils/delivery.types";
 
 import {
   resolveDeliveryAddress,
@@ -77,6 +80,11 @@ const CDU_CENTER: [number, number] = [
   -58.2321,
 ];
 
+function extractTrailingNumber(raw: string): string {
+  const match = raw.trim().match(/(\s+\d+[a-zA-Z0-9/-]*)$/);
+  return match ? match[1] : "";
+}
+
 export function DestinationAddress({
   value,
   location,
@@ -100,6 +108,11 @@ export function DestinationAddress({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const requestIdRef = useRef(0);
+
+  const trailingNumber = useMemo(
+    () => extractTrailingNumber(value),
+    [value],
+  );
 
   const results = useMemo(
     () => searchLocation(value).slice(0, 6),
@@ -240,16 +253,25 @@ export function DestinationAddress({
     [onLocationFound, onNodeSelect, onConfirm],
   );
 
+  // Selección de sugerencia: solamente completa el texto.
+  // No ejecuta la geocodificación.
   const selectSuggestion = useCallback(
-    (name: string) => {
-      onChange(name);
+    (item: LocationSuggestion) => {
+      const nextValue = trailingNumber
+        ? `${item.name}${trailingNumber}`
+        : item.type === "CALLE"
+          ? `${item.name} `
+          : item.name;
+
+      onChange(nextValue);
       resetLocationState();
+
       setActiveIndex(0);
       setIsOpen(false);
 
-      void runSearchAddress(name);
+      inputRef.current?.focus();
     },
-    [onChange, resetLocationState, runSearchAddress],
+    [onChange, resetLocationState, trailingNumber, inputRef],
   );
 
   const handleClear = (
@@ -357,11 +379,15 @@ export function DestinationAddress({
 
       if (event.key === "Enter") {
         event.preventDefault();
+        event.stopPropagation();
 
         const chosen =
-          results[activeIndex]?.name ?? results[0].name;
+          results[activeIndex] ?? results[0];
 
-        selectSuggestion(chosen);
+        if (chosen) {
+          selectSuggestion(chosen);
+        }
+
         return;
       }
     }
@@ -458,8 +484,11 @@ export function DestinationAddress({
                     onMouseDown={(event) =>
                       event.preventDefault()
                     }
+                    onMouseEnter={() =>
+                      setActiveIndex(index)
+                    }
                     onClick={() =>
-                      selectSuggestion(result.name)
+                      selectSuggestion(result)
                     }
                     className={`flex w-full items-center gap-2.5 border-b border-white/[0.04] px-3 py-2 text-left last:border-0 ${
                       active
@@ -484,6 +513,11 @@ export function DestinationAddress({
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-semibold text-zinc-100">
                         {result.name}
+                        {trailingNumber && (
+                          <span className="font-bold text-cyan-300">
+                            {trailingNumber}
+                          </span>
+                        )}
                       </p>
 
                       <p className="text-[10px] text-zinc-500">
