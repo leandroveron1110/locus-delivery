@@ -29,6 +29,7 @@ import { logisticsOriginOrchestrator } from "@/mini-back/orchestrators/logistics
 
 import { CreateLogisticsOriginInput } from "@/mini-back/core/logistics-origin-core/public";
 import ControlNodesMap from "./components/control-nodes/ControlNodesMap";
+import { syncLogisticsOrigins } from "@/mini-back/infrastructure/syncs/logistics-origin.sync";
 
 interface DispatchControlProps {
   deliveryCompanyId: string;
@@ -70,6 +71,7 @@ export default function DispatchControl({
       setLoading(true);
       setError(null);
 
+      await syncLogisticsOrigins();
       const response = await fetchCommandsActives(deliveryCompanyId);
 
       if (!response) {
