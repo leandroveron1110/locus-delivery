@@ -3,9 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Save } from "lucide-react";
 import { CANCELLABLE_STATUSES } from "./constants";
-import {
-  parseOptionalNonNegativeNumber,
-} from "./utils";
+import { parseOptionalNonNegativeNumber } from "./utils";
 import type {
   DeliveryCommandDetailProps,
   DestinationCoordinates,
@@ -17,14 +15,12 @@ import { DestinationSection } from "./sections/DestinationSection";
 import { TechnicalDetailsSection } from "./sections/TechnicalDetailsSection";
 import { quoteDelivery } from "@/mini-back/orchestrators/quote-delivery/quote-delivery.service";
 
-export type {
-  UpdateCommandLogisticsPayload,
-} from "./types";
+export type { UpdateCommandLogisticsPayload } from "./types";
 
 export function DeliveryCommandDetailModal({
   item,
   open,
-  couriers = [],
+  couriers,
   deliveryCompanyId,
   onClose,
   onAccept,
@@ -80,7 +76,10 @@ export function DeliveryCommandDetailModal({
 
   useEffect(() => {
     if (!editingCourier) return;
-    const timer = window.setTimeout(() => courierSearchRef.current?.focus(), 20);
+    const timer = window.setTimeout(
+      () => courierSearchRef.current?.focus(),
+      20,
+    );
     return () => window.clearTimeout(timer);
   }, [editingCourier]);
 
@@ -90,7 +89,8 @@ export function DeliveryCommandDetailModal({
     const q = courierSearch.trim().toLowerCase();
     return couriers.filter((courier) => {
       if (!q) return true;
-      const numMatch = courier.number != null && String(courier.number).includes(q);
+      const numMatch =
+        courier.number != null && String(courier.number).includes(q);
       const nameMatch = courier.name.toLowerCase().includes(q);
       const phoneMatch = (courier.phone ?? "").toLowerCase().includes(q);
       return numMatch || nameMatch || phoneMatch;
@@ -99,7 +99,9 @@ export function DeliveryCommandDetailModal({
 
   useEffect(() => {
     if (!editingCourier) return;
-    const candidates = filteredCouriers.filter((courier) => courier.id !== currentCourierId);
+    const candidates = filteredCouriers.filter(
+      (courier) => courier.id !== currentCourierId,
+    );
     if (!candidates.some((courier) => courier.id === selectedCourierId)) {
       setSelectedCourierId(candidates[0]?.id ?? filteredCouriers[0]?.id ?? "");
     }
@@ -150,13 +152,17 @@ export function DeliveryCommandDetailModal({
 
     const parsedDistance = parseOptionalNonNegativeNumber(distanceKm);
     if (parsedDistance === "INVALID") {
-      setValidationError("Distancia inválida (ingresá un número mayor o igual a 0).");
+      setValidationError(
+        "Distancia inválida (ingresá un número mayor o igual a 0).",
+      );
       return;
     }
 
     const parsedCost = parseOptionalNonNegativeNumber(quotedCost);
     if (parsedCost === "INVALID") {
-      setValidationError("Precio del envío inválido (ingresá un importe mayor o igual a 0).");
+      setValidationError(
+        "Precio del envío inválido (ingresá un importe mayor o igual a 0).",
+      );
       return;
     }
 
@@ -176,14 +182,18 @@ export function DeliveryCommandDetailModal({
     await submitLogistics();
   };
 
-  const handleFormKeyDown = async (event: React.KeyboardEvent<HTMLFormElement>) => {
+  const handleFormKeyDown = async (
+    event: React.KeyboardEvent<HTMLFormElement>,
+  ) => {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
       if (onSaveLogistics) await submitLogistics();
     }
   };
 
-  const handleConfirmCancel = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleConfirmCancel = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
     event.preventDefault();
     if (!item || !onCancel) return;
     await onCancel(item.commandId, cancelReason.trim() || undefined);
@@ -199,12 +209,14 @@ export function DeliveryCommandDetailModal({
       setEditingCourier(true);
       return;
     }
-    await onReassign?.(item.commandId, item.stopId);
+    if (item.stopId) {
+      await onReassign(item.commandId, item.stopId);
+    }
   };
 
-  const onLocationFound = async (location: DestinationCoordinates | null) => { 
+  const onLocationFound = async (location: DestinationCoordinates | null) => {
     setLocation(location);
-    if(location && item) {
+    if (location && item) {
       const cotizacion = await quoteDelivery({
         origin: {
           latitude: item.origin.latitude,
@@ -220,14 +232,23 @@ export function DeliveryCommandDetailModal({
 
       setDistanceKm(String(cotizacion.distanceKm.toFixed(2)));
       setQuotedCost(String(cotizacion.price));
-
     }
-  }
+  };
 
-  const handleConfirmCourierForm = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleConfirmCourierForm = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
     event.preventDefault();
-    if (!item || !onAssignCourier || !selectedCourierId) return;
-    await onAssignCourier(item.commandId, selectedCourierId, item.stopId);
+    if (!item || !selectedCourierId || !item.stopId) return;
+    const activeCourierId = item.delivery?.courierId ?? currentCourierId;
+    const isAssigned = Boolean(activeCourierId) || hasCourier;
+
+    console.log(`asing o reasing`, hasCourier, activeCourierId, isAssigned)
+    if (!isAssigned) {
+      await onAssignCourier(selectedCourierId, item.stopId);
+    } else {
+      onReassign(selectedCourierId, item.stopId);
+    }
     setEditingCourier(false);
     setCourierSearch("");
   };
@@ -244,9 +265,9 @@ export function DeliveryCommandDetailModal({
   if (!open || !item) return null;
 
   const hasCourier = Boolean(currentCourierId);
-  const canCancel = Boolean(onCancel) && CANCELLABLE_STATUSES.has(item.logisticsStatus);
-  const canPickCourier = Boolean(onAssignCourier) && couriers.length > 0;
-  const canInteractWithCourier = canPickCourier || Boolean(onReassign);
+  const canCancel = CANCELLABLE_STATUSES.has(item.logisticsStatus);
+  const canPickCourier = couriers.length > 0;
+  const canInteractWithCourier = canPickCourier
 
   return (
     <div
@@ -331,13 +352,13 @@ export function DeliveryCommandDetailModal({
         </div>
 
         <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-white/[0.08] bg-[#0b111a] px-4 py-3">
-            <button
-              type="button"
-              onClick={() => onCancel(item.stopId || "")}
-              className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
-            >
-              Rechazar
-            </button>
+          <button
+            type="button"
+            onClick={() => onCancel(item.stopId || "")}
+            className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
+          >
+            Rechazar
+          </button>
           {item.logisticsStatus === "PENDING" && onAccept && (
             <button
               type="button"
@@ -353,7 +374,8 @@ export function DeliveryCommandDetailModal({
               form="command-logistics-form"
               className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-400 px-4 py-2 text-xs font-bold text-[#061218] transition hover:bg-cyan-300"
             >
-              <Save size={14} />Guardar
+              <Save size={14} />
+              Guardar
             </button>
           )}
         </footer>

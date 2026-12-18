@@ -1,4 +1,4 @@
-import { apiPatch } from "@/lib/apiFetch";
+import { apiPatch, apiPost } from "@/lib/apiFetch";
 
 export interface UpdateDeliveryStopDestinationPayload {
   readonly stopId: string;
@@ -23,6 +23,36 @@ export async function fetchDeliveryStopDestinationApi(
   });
 }
 
+
+export interface AssignatedStopBody {
+  readonly stopId: string;
+  readonly courierId: string;
+
+  /**
+   * Empresa logística desde cuyo contexto autenticado
+   * se realiza la operación.
+   *
+   * Debe ser proporcionada por la frontera de aplicación,
+   * nunca confiada directamente al frontend.
+   */
+  readonly deliveryCompanyId: string;
+
+  /**
+   * Información de auditoría.
+   */
+  readonly assignedByType: "DISPATCHER";
+  readonly assignedById: string | null;
+}
+
+export async function assingatedStopsApi(body: AssignatedStopBody){
+  const result = await apiPost<{assignmentId: string}>(`/delivery-commands-v2/assig`, body);
+  return result;
+}
+
+export async function reassingatedStopsApi(body: AssignatedStopBody){
+  const result = await apiPost<{assignmentId: string}>(`/delivery-commands-v2/reassig`, body);
+  return result;
+}
 
 export async function fetchtCancelDeliveryDispatchFinished(stopId: string) {
   await apiPatch(`/delivery-stop/cancel/${stopId}`)

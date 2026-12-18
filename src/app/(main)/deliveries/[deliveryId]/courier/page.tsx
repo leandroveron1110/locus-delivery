@@ -20,7 +20,7 @@ export default function DeliveryOrdersPage() {
 
   return (
     <div className="w-full bg-gray-100">
-      <CouriersPage />
+      <CouriersPage deliveryCompanyId={deliveryId} />
     </div>
   );
 }

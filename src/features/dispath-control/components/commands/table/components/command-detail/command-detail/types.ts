@@ -20,20 +20,13 @@ export interface DeliveryCommandDetailProps {
   item: DeliveryCommandListItem | null;
   open: boolean;
   deliveryCompanyId: string | null;
-  couriers?: CourierOption[];
+  couriers: CourierOption[];
   onClose: () => void;
   onAccept?: (commandId: string) => void | Promise<void>;
   onReject?: (commandId: string) => void | Promise<void>;
   onCancel: (stopId: string, reason?: string) => void | Promise<void>;
-  onAssignCourier?: (
-    commandId: string,
-    courierId: string,
-    stopId?: string | null,
-  ) => void | Promise<void>;
-  onReassign?: (
-    commandId: string,
-    stopId?: string | null,
-  ) => void | Promise<void>;
+  onAssignCourier: (courierId: string, stopId: string) => void | Promise<void>;
+  onReassign: (courierId: string, stopId: string) => void | Promise<void>;
   onSaveLogistics?: (
     payload: UpdateCommandLogisticsPayload,
   ) => void | Promise<void>;
@@ -64,7 +57,9 @@ export interface DestinationSectionProps {
   paymentAmount: string;
   onPaymentAmountChange: (value: string) => void;
   onLocationFound: (location: DestinationCoordinates | null) => void;
-  onSaveLogistics?: (payload: UpdateCommandLogisticsPayload) => void | Promise<void>;
+  onSaveLogistics?: (
+    payload: UpdateCommandLogisticsPayload,
+  ) => void | Promise<void>;
   onAddressChange: (value: string) => void;
   onDistanceChange: (value: string) => void;
   onQuotedCostChange: (value: string) => void;

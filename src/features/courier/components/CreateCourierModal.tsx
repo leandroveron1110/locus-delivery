@@ -1,4 +1,3 @@
-
 import { FormEvent, useEffect, useState } from "react";
 import { Loader2, UserPlus, X } from "lucide-react";
 
@@ -11,6 +10,7 @@ import {
 
 interface Props {
   isOpen: boolean;
+  deliveryCompanyId: string;
   onClose: () => void;
   onCreated: (courier: Courier) => void;
 }
@@ -24,10 +24,12 @@ const VEHICLES = [
 
 export function CreateCourierModal({
   isOpen,
+  deliveryCompanyId,
   onClose,
   onCreated,
 }: Props) {
   const [fullName, setFullName] = useState("");
+  const [courierNumber, setCourierNumber] = useState("");
   const [dni, setDni] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -41,6 +43,7 @@ export function CreateCourierModal({
     if (!isOpen) return;
 
     setFullName("");
+    setCourierNumber("");
     setDni("");
     setPhone("");
     setPassword("");
@@ -56,11 +59,12 @@ export function CreateCourierModal({
     if (isSaving) return;
 
     const normalizedName = fullName.trim();
+    const normalizedCourierNumber = courierNumber.trim();
     const normalizedDni = dni.trim();
     const normalizedPhone = phone.trim();
 
-    if (!normalizedName || !normalizedDni || !password) {
-      setError("Completá el nombre, DNI y contraseña.");
+    if (!normalizedName || !normalizedCourierNumber || !normalizedDni || !password) {
+      setError("Completá el número de cadete, nombre, DNI y contraseña.");
       return;
     }
 
@@ -70,9 +74,11 @@ export function CreateCourierModal({
     try {
       const payload: CreateCourierInput = {
         fullName: normalizedName,
+        courierNumber: Number(normalizedCourierNumber),
         dni: normalizedDni,
         password,
         vehicleType,
+        deliveryCompanyId:deliveryCompanyId,
         ...(normalizedPhone ? { phone: normalizedPhone } : {}),
       };
 
@@ -139,18 +145,34 @@ export function CreateCourierModal({
             </div>
           )}
 
-          <div>
-            <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-              Nombre completo
-            </label>
-            <input
-              value={fullName}
-              onChange={(event) => setFullName(event.target.value)}
-              autoFocus
-              required
-              placeholder="Ej. Fernando Veron"
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100"
-            />
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+                Nombre completo
+              </label>
+              <input
+                value={fullName}
+                onChange={(event) => setFullName(event.target.value)}
+                autoFocus
+                required
+                placeholder="Ej. Fernando Veron"
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+                N.º de cadete
+              </label>
+              <input
+                value={courierNumber}
+                onChange={(event) => setCourierNumber(event.target.value)}
+                required
+                inputMode="numeric"
+                placeholder="Ej. 12"
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100"
+              />
+            </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">

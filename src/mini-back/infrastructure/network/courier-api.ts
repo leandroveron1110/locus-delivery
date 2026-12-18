@@ -2,34 +2,6 @@
 
 import { apiGet, apiPatch, apiPost } from "@/lib/apiFetch";
 
-export enum CourierStatus {
-  ACTIVE = "ACTIVE",
-  INACTIVE = "INACTIVE",
-  SUSPENDED = "SUSPENDED",
-  BANNED = "BANNED",
-}
-
-export enum VehicleType {
-  MOTORCYCLE = "MOTORCYCLE",
-  BICYCLE = "BICYCLE",
-  CAR = "CAR",
-  ON_FOOT = "ON_FOOT",
-}
-
-export interface Courier {
-  id: string;
-  dni: string;
-  mustChangePassword: boolean;
-  fullName: string;
-  courierNumber: number;
-  phone: string | null;
-  vehicleType: VehicleType;
-  status: CourierStatus;
-  isAvailable: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface CreateCourierInput {
   dni: string;
   password: string;
@@ -39,6 +11,7 @@ export interface CreateCourierInput {
   vehicleType?: VehicleType;
   status?: CourierStatus;
   isAvailable?: boolean;
+  deliveryCompanyId: string;
 }
 
 export interface UpdateCourierInput {
@@ -61,8 +34,47 @@ export interface ChangeCourierPasswordInput {
 /**
  * Obtiene todos los cadetes registrados.
  */
-export async function fetchCouriers(): Promise<Courier[]> {
-  const result = await apiGet<Courier[]>("/couriers");
+export enum CourierStatus {
+  ACTIVE = "ACTIVE",
+  INACTIVE = "INACTIVE",
+  SUSPENDED = "SUSPENDED",
+  BANNED = "BANNED",
+}
+
+export enum VehicleType {
+  MOTORCYCLE = "MOTORCYCLE",
+  BICYCLE = "BICYCLE",
+  CAR = "CAR",
+  ON_FOOT = "ON_FOOT",
+}
+
+export interface Courier {
+  id: string;
+  dni: string;
+  deliveryCompanyId: string;
+  currentNodeId: string;
+  mustChangePassword: boolean;
+  fullName: string;
+  courierNumber: number;
+  phone: string | null;
+  vehicleType: VehicleType;
+  status: CourierStatus;
+  isAvailable: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Obtiene todos los cadetes registrados (o por empresa si se pasa deliveryCompanyId).
+ */
+export async function fetchCouriers(
+  deliveryCompanyId?: string
+): Promise<Courier[]> {
+  const url = deliveryCompanyId
+    ? `/couriers?deliveryCompanyId=${encodeURIComponent(deliveryCompanyId)}`
+    : "/couriers";
+
+  const result = await apiGet<Courier[]>(url);
   return result ?? [];
 }
 

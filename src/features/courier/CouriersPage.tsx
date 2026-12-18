@@ -22,7 +22,10 @@ import { CreateCourierModal } from "./components/CreateCourierModal";
 import { EditCourierModal } from "./components/EditCourierModal";
 import { ResetCourierPasswordModal } from "./components/ResetCourierPasswordModal";
 
-export function CouriersPage() {
+interface CourierPageProps {
+  deliveryCompanyId: string;
+}
+export function CouriersPage({ deliveryCompanyId }: CourierPageProps) {
   const [couriers, setCouriers] = useState<Courier[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -282,6 +285,7 @@ export function CouriersPage() {
 
       <CreateCourierModal
         isOpen={isCreateOpen}
+        deliveryCompanyId={deliveryCompanyId}
         onClose={() => setIsCreateOpen(false)}
         onCreated={handleCourierCreated}
       />

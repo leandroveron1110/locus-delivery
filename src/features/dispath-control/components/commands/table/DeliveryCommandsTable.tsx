@@ -15,7 +15,14 @@ import {
 
 import { DeliveryCommandListItem } from "../../../types";
 import { DeliveryCommandDetailModal } from "./components/command-detail/command-detail/DeliveryCommandDetailModal";
+import { useCouriers } from "@/lib/useCouriers";
 
+export interface CourierOption {
+  id: string;
+  number?: number | null;
+  name: string;
+  phone?: string | null;
+}
 
 type Filter = "PENDING" | "ALL";
 
@@ -26,14 +33,13 @@ interface Props {
   loading?: boolean;
   busy?: boolean;
   onAccept?: (commandId: string) => void | Promise<void>;
+  onAssignCourier: (courierId: string, stopId: string) => void | Promise<void>;
   onReject?: (commandId: string) => void | Promise<void>;
-  onReassign?: (
-    commandId: string,
-    stopId?: string | null,
+  onReassign: (
+    courierId: string,
+    stopId: string,
   ) => void | Promise<void>;
-  onSaveLogistics?: (
-    payload: any,
-  ) => void | Promise<void>;
+  onSaveLogistics?: (payload: any) => void | Promise<void>;
 }
 
 const statusLabels: Record<string, string> = {
@@ -93,6 +99,7 @@ export function DeliveryCommandsTable({
   busy = false,
   deliveryCompanyId,
   onAccept,
+  onAssignCourier,
   onReject,
   onCancel,
   onReassign,
@@ -103,13 +110,23 @@ export function DeliveryCommandsTable({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [selectedRowKey, setSelectedRowKey] = useState<string | null>(null);
 
+  const { couriers: localCouriers } = useCouriers(deliveryCompanyId ?? "");
+
+  const courierOptions = useMemo<CourierOption[]>(() => {
+    return localCouriers.map((courier) => ({
+      id: courier.id,
+      number: courier.courierNumber,
+      name: courier.fullName,
+      phone: courier.phone,
+    }));
+  }, [localCouriers]);
+
   // Ordenamos las filas individualmente.
   // No agrupamos Commands ni Stops.
   const sortedItems = useMemo(() => {
     return [...items].sort(
       (a, b) =>
-        new Date(b.createdAt).getTime() -
-        new Date(a.createdAt).getTime(),
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
   }, [items]);
 
@@ -136,10 +153,7 @@ export function DeliveryCommandsTable({
     const normalizedSearch = search.trim().toLowerCase();
 
     return sortedItems.filter((item) => {
-      if (
-        filter === "PENDING" &&
-        item.logisticsStatus !== "PENDING"
-      ) {
+      if (filter === "PENDING" && item.logisticsStatus !== "PENDING") {
         return false;
       }
 
@@ -182,10 +196,7 @@ export function DeliveryCommandsTable({
     return firstRows;
   }, [filteredItems]);
 
-  const handleCopyId = async (
-    event: React.MouseEvent,
-    commandId: string,
-  ) => {
+  const handleCopyId = async (event: React.MouseEvent, commandId: string) => {
     event.stopPropagation();
 
     try {
@@ -193,17 +204,14 @@ export function DeliveryCommandsTable({
       setCopiedId(commandId);
 
       window.setTimeout(() => {
-        setCopiedId((current) =>
-          current === commandId ? null : current,
-        );
+        setCopiedId((current) => (current === commandId ? null : current));
       }, 1500);
     } catch {
       // El navegador puede bloquear el portapapeles.
     }
   };
 
-  const hasActiveFilters =
-    filter !== "PENDING" || search.trim().length > 0;
+  const hasActiveFilters = filter !== "PENDING" || search.trim().length > 0;
 
   return (
     <>
@@ -228,7 +236,8 @@ export function DeliveryCommandsTable({
             </div>
 
             <p className="mt-1 text-[11px] text-zinc-500">
-              Cada fila representa un destino individual. Hacé click para gestionar.
+              Cada fila representa un destino individual. Hacé click para
+              gestionar.
             </p>
           </div>
 
@@ -336,10 +345,7 @@ export function DeliveryCommandsTable({
               {!loading && filteredItems.length === 0 && (
                 <tr>
                   <td colSpan={8} className="px-4 py-12 text-center">
-                    <Package
-                      size={22}
-                      className="mx-auto mb-2 text-zinc-600"
-                    />
+                    <Package size={22} className="mx-auto mb-2 text-zinc-600" />
 
                     <p className="text-xs font-medium text-zinc-300">
                       No hay pedidos para mostrar
@@ -358,9 +364,9 @@ export function DeliveryCommandsTable({
                   const rowKey = getRowKey(item);
 
                   const status = item.stopId
-                    ? item.delivery?.status ??
+                    ? (item.delivery?.status ??
                       item.destination?.status ??
-                      "PENDING"
+                      "PENDING")
                     : item.logisticsStatus;
 
                   const canDecide =
@@ -392,10 +398,7 @@ export function DeliveryCommandsTable({
                             className="rounded p-1 text-zinc-500 transition hover:bg-white/[0.06] hover:text-zinc-200"
                           >
                             {copiedId === item.commandId ? (
-                              <Check
-                                size={12}
-                                className="text-emerald-400"
-                              />
+                              <Check size={12} className="text-emerald-400" />
                             ) : (
                               <Copy size={12} />
                             )}
@@ -533,10 +536,7 @@ export function DeliveryCommandsTable({
                       {/* DATE */}
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-1.5 whitespace-nowrap text-[11px] text-zinc-400">
-                          <Clock3
-                            size={12}
-                            className="text-zinc-600"
-                          />
+                          <Clock3 size={12} className="text-zinc-600" />
                           {formatDate(item.createdAt)}
                         </div>
                       </td>
@@ -610,7 +610,7 @@ export function DeliveryCommandsTable({
         item={selectedItem}
         deliveryCompanyId={deliveryCompanyId}
         open={Boolean(selectedItem)}
-        // busy={busy}
+        couriers={courierOptions}
         onClose={() => setSelectedRowKey(null)}
         onAccept={async (commandId) => {
           await onAccept?.(commandId);
@@ -624,6 +624,7 @@ export function DeliveryCommandsTable({
           await onCancel(commandId, reason);
           setSelectedRowKey(null);
         }}
+        onAssignCourier={onAssignCourier}
         onReassign={onReassign}
         onSaveLogistics={onSaveLogistics}
       />

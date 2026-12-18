@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -32,7 +31,12 @@ import { logisticsOriginOrchestrator } from "@/mini-back/orchestrators/logistics
 import { CreateLogisticsOriginInput } from "@/mini-back/core/logistics-origin-core/public";
 import ControlNodesMap from "./components/control-nodes/ControlNodesMap";
 import { syncLogisticsOrigins } from "@/mini-back/infrastructure/syncs/logistics-origin.sync";
-import { fetchtCancelDeliveryDispatchFinished } from "@/mini-back/infrastructure/network/delivery-stop/delivery-stop-api";
+import {
+  assingatedStopsApi,
+  fetchtCancelDeliveryDispatchFinished,
+  reassingatedStopsApi,
+} from "@/mini-back/infrastructure/network/delivery-stop/delivery-stop-api";
+import { syncCouriers } from "@/mini-back/infrastructure/syncs/sync-couriers";
 
 interface DispatchControlProps {
   deliveryCompanyId: string;
@@ -76,6 +80,7 @@ export default function DispatchControl({
       setError(null);
 
       await syncLogisticsOrigins();
+      await syncCouriers(deliveryCompanyId);
       const response = await fetchCommandsActives(deliveryCompanyId);
 
       if (!response) {
@@ -145,8 +150,28 @@ export default function DispatchControl({
   };
 
   const handleCancel = async (stop: string) => {
-      fetchtCancelDeliveryDispatchFinished(stop)
-  }
+    fetchtCancelDeliveryDispatchFinished(stop);
+  };
+
+  const handleAssing = async (courierId: string, stopId: string) => {
+    await assingatedStopsApi({
+      assignedById: courierId,
+      assignedByType: "DISPATCHER",
+      courierId,
+      deliveryCompanyId: deliveryCompanyId,
+      stopId: stopId,
+    });
+  };
+
+  const handleReassign = async (courierId: string, stopId: string) => {
+    await reassingatedStopsApi({
+      assignedById: courierId,
+      assignedByType: "DISPATCHER",
+      courierId,
+      deliveryCompanyId: deliveryCompanyId,
+      stopId: stopId,
+    });
+  };
 
   const handleCreateOrigin = async (payload: CreateLogisticsOriginPayload) => {
     setOriginError(null);
@@ -327,6 +352,8 @@ export default function DispatchControl({
           deliveryCompanyId={deliveryCompanyId}
           loading={loading}
           onCancel={handleCancel}
+          onAssignCourier={handleAssing}
+          onReassign={handleReassign}
         />
 
         <footer className="border-t border-white/[0.06] pt-2.5 text-[11px] text-zinc-600">
