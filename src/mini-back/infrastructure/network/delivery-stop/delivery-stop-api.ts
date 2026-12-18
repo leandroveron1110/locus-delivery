@@ -22,3 +22,8 @@ export async function fetchDeliveryStopDestinationApi(
     ...payload,
   });
 }
+
+
+export async function fetchtCancelDeliveryDispatchFinished(stopId: string) {
+  await apiPatch(`/delivery-stop/cancel/${stopId}`)
+}

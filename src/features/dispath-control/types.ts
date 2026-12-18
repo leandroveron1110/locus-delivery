@@ -14,7 +14,6 @@ export type DeliveryCommandSource = "LOGISTICS_PANEL" | "BUSINESS_PANEL";
 export type DeliveryCommandStatus =
   | "PENDING"
   | "QUOTED"
-  | "ACCEPTED"
   | "ASSIGNED"
   | "IN_TRANSIT"
   | "COMPLETED"
@@ -24,7 +23,6 @@ export type DeliveryCommandStatus =
 export type DeliveryStopStatus =
   | "PENDING"
   | "ASSIGNED"
-  | "ACCEPTED"
   | "IN_TRANSIT"
   | "DELIVERED"
   | "FAILED"

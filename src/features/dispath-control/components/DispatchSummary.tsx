@@ -170,9 +170,6 @@ export function DispatchSummary({ data, loading }: DispatchSummaryProps) {
     (c) => c.logisticsStatus === "PENDING",
   ).length;
 
-  const acceptedOrQuotedCommands = commandList.filter(
-    (c) => c.logisticsStatus === "ACCEPTED" || c.logisticsStatus === "QUOTED",
-  ).length;
 
   // 3. Requieren atención (evaluado sobre Stops no cerrados + Commands sin stops)
   const activeStops = stopList.filter((s) => !isTerminalStop(getStopStatus(s)));
@@ -201,15 +198,12 @@ export function DispatchSummary({ data, loading }: DispatchSummaryProps) {
     (s) => getStopStatus(s) === "ASSIGNED",
   ).length;
 
-  const accepted = stopList.filter(
-    (s) => getStopStatus(s) === "ACCEPTED",
-  ).length;
 
   const inTransit = stopList.filter(
     (s) => getStopStatus(s) === "IN_TRANSIT",
   ).length;
 
-  const totalInProgress = assigned + accepted + inTransit;
+  const totalInProgress = assigned + inTransit;
 
   // 5. Resultados y cierre
   const delivered = stopList.filter(
@@ -246,11 +240,6 @@ export function DispatchSummary({ data, loading }: DispatchSummaryProps) {
           label: "Pendientes",
           value: pendingCommands,
           tone: "warning",
-        },
-        {
-          label: "Acept./Cotiz.",
-          value: acceptedOrQuotedCommands,
-          tone: "info",
         },
         {
           label: "Sin Stops",
@@ -292,7 +281,6 @@ export function DispatchSummary({ data, loading }: DispatchSummaryProps) {
       iconTone: "bg-sky-500/15 text-sky-400",
       metrics: [
         { label: "Asignados", value: assigned, tone: "info" },
-        { label: "Aceptados", value: accepted, tone: "info" },
         { label: "En camino", value: inTransit, tone: "info" },
       ],
     },

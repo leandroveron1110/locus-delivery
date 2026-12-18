@@ -24,7 +24,7 @@ export interface DeliveryCommandDetailProps {
   onClose: () => void;
   onAccept?: (commandId: string) => void | Promise<void>;
   onReject?: (commandId: string) => void | Promise<void>;
-  onCancel?: (commandId: string, reason?: string) => void | Promise<void>;
+  onCancel: (stopId: string, reason?: string) => void | Promise<void>;
   onAssignCourier?: (
     commandId: string,
     courierId: string,

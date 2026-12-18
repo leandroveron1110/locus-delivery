@@ -22,11 +22,11 @@ type Filter = "PENDING" | "ALL";
 interface Props {
   items: DeliveryCommandListItem[];
   deliveryCompanyId: string | null;
+  onCancel: (stopId: string, reason?: string) => void | Promise<void>;
   loading?: boolean;
   busy?: boolean;
   onAccept?: (commandId: string) => void | Promise<void>;
   onReject?: (commandId: string) => void | Promise<void>;
-  onCancel?: (commandId: string, reason?: string) => void | Promise<void>;
   onReassign?: (
     commandId: string,
     stopId?: string | null,
@@ -621,7 +621,7 @@ export function DeliveryCommandsTable({
           setSelectedRowKey(null);
         }}
         onCancel={async (commandId, reason) => {
-          await onCancel?.(commandId, reason);
+          await onCancel(commandId, reason);
           setSelectedRowKey(null);
         }}
         onReassign={onReassign}

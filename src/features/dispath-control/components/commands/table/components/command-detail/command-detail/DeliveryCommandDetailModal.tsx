@@ -331,15 +331,13 @@ export function DeliveryCommandDetailModal({
         </div>
 
         <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-white/[0.08] bg-[#0b111a] px-4 py-3">
-          {item.logisticsStatus === "PENDING" && onReject && (
             <button
               type="button"
-              onClick={() => onReject(item.commandId)}
+              onClick={() => onCancel(item.stopId || "")}
               className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
             >
               Rechazar
             </button>
-          )}
           {item.logisticsStatus === "PENDING" && onAccept && (
             <button
               type="button"

@@ -1,9 +1,11 @@
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
   Clock3,
+  Map,
   PackagePlus,
   Plus,
   RefreshCw,
@@ -30,6 +32,7 @@ import { logisticsOriginOrchestrator } from "@/mini-back/orchestrators/logistics
 import { CreateLogisticsOriginInput } from "@/mini-back/core/logistics-origin-core/public";
 import ControlNodesMap from "./components/control-nodes/ControlNodesMap";
 import { syncLogisticsOrigins } from "@/mini-back/infrastructure/syncs/logistics-origin.sync";
+import { fetchtCancelDeliveryDispatchFinished } from "@/mini-back/infrastructure/network/delivery-stop/delivery-stop-api";
 
 interface DispatchControlProps {
   deliveryCompanyId: string;
@@ -59,6 +62,7 @@ export default function DispatchControl({
 
   const [showCreateOrigin, setShowCreateOrigin] = useState(false);
   const [showQuickOrder, setShowQuickOrder] = useState(false);
+  const [showMap, setShowMap] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!deliveryCompanyId) {
@@ -105,6 +109,11 @@ export default function DispatchControl({
 
         if (showCreateOrigin && !creatingOrigin) {
           setShowCreateOrigin(false);
+          return;
+        }
+
+        if (showMap) {
+          setShowMap(false);
         }
 
         return;
@@ -127,13 +136,17 @@ export default function DispatchControl({
     window.addEventListener("keydown", onKeyDown);
 
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showCreateOrigin, showQuickOrder, creatingOrigin]);
+  }, [showCreateOrigin, showQuickOrder, creatingOrigin, showMap]);
 
   const openCreateOriginModal = () => {
     setOriginError(null);
     setShowQuickOrder(false);
     setShowCreateOrigin(true);
   };
+
+  const handleCancel = async (stop: string) => {
+      fetchtCancelDeliveryDispatchFinished(stop)
+  }
 
   const handleCreateOrigin = async (payload: CreateLogisticsOriginPayload) => {
     setOriginError(null);
@@ -206,6 +219,19 @@ export default function DispatchControl({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => setShowMap((prev) => !prev)}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs transition ${
+                showMap
+                  ? "border-cyan-500/30 bg-cyan-500/15 text-cyan-300"
+                  : "border-white/10 bg-white/[0.03] text-zinc-300 hover:bg-white/[0.07]"
+              }`}
+            >
+              {showMap ? <X size={13} /> : <Map size={13} />}
+              {showMap ? "Ocultar mapa" : "Ver mapa"}
+            </button>
+
+            <button
+              type="button"
               onClick={() => void refresh()}
               disabled={loading}
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 text-xs text-zinc-300 transition hover:bg-white/[0.07] disabled:cursor-not-allowed disabled:opacity-50"
@@ -261,18 +287,46 @@ export default function DispatchControl({
         {/* RESUMEN */}
         <DispatchSummary data={data} loading={loading} />
 
-        <ControlNodesMap
-          initialPosition={[-32.4846, -58.2329]}
-          selectedNodeId={""}
-          deliveryCompanyId={deliveryCompanyId}
-          onNodeClick={(node) => {}}
-        />
+        {/* MAPA OPERATIVO OPCIONAL */}
+        {showMap && (
+          <section className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0d131d]">
+            <div className="flex items-center justify-between border-b border-white/[0.06] px-3.5 py-2.5">
+              <div>
+                <h2 className="text-xs font-semibold text-zinc-200">
+                  Mapa operativo
+                </h2>
+                <p className="text-[11px] text-zinc-500">
+                  Distribución geográfica de nodos y actividad.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowMap(false)}
+                className="rounded-md p-1.5 text-zinc-500 transition hover:bg-white/10 hover:text-white"
+                aria-label="Ocultar mapa"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div className="p-2">
+              <ControlNodesMap
+                initialPosition={[-32.4846, -58.2329]}
+                selectedNodeId=""
+                deliveryCompanyId={deliveryCompanyId}
+                onNodeClick={(node) => {}}
+              />
+            </div>
+          </section>
+        )}
 
         {/* TABLA PRINCIPAL */}
         <DeliveryCommandsTable
           items={data?.items ?? []}
           deliveryCompanyId={deliveryCompanyId}
           loading={loading}
+          onCancel={handleCancel}
         />
 
         <footer className="border-t border-white/[0.06] pt-2.5 text-[11px] text-zinc-600">

@@ -1,7 +1,6 @@
 export const CANCELLABLE_STATUSES = new Set([
   "PENDING",
   "QUOTED",
-  "ACCEPTED",
   "ASSIGNED",
   "IN_TRANSIT",
 ]);
@@ -9,7 +8,6 @@ export const CANCELLABLE_STATUSES = new Set([
 export const statusLabels: Record<string, string> = {
   PENDING: "Pendiente",
   QUOTED: "Cotizado",
-  ACCEPTED: "Aceptado",
   ASSIGNED: "Asignado",
   IN_TRANSIT: "En curso",
   COMPLETED: "Completado",
@@ -22,7 +20,6 @@ export const statusLabels: Record<string, string> = {
 export const statusStyles: Record<string, string> = {
   PENDING: "border-amber-500/30 bg-amber-500/15 text-amber-300",
   QUOTED: "border-cyan-500/30 bg-cyan-500/15 text-cyan-300",
-  ACCEPTED: "border-blue-500/30 bg-blue-500/15 text-blue-300",
   ASSIGNED: "border-indigo-500/30 bg-indigo-500/15 text-indigo-300",
   IN_TRANSIT: "border-sky-500/30 bg-sky-500/15 text-sky-300",
   COMPLETED: "border-emerald-500/30 bg-emerald-500/15 text-emerald-300",
