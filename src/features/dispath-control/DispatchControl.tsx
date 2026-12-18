@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
+  Calculator,
   Clock3,
   Map,
   PackagePlus,
@@ -37,6 +38,7 @@ import {
   reassingatedStopsApi,
 } from "@/mini-back/infrastructure/network/delivery-stop/delivery-stop-api";
 import { syncCouriers } from "@/mini-back/infrastructure/syncs/sync-couriers";
+import { QuickQuoteCard } from "./components/quick-quote-card/QuickQuoteCard";
 
 interface DispatchControlProps {
   deliveryCompanyId: string;
@@ -67,6 +69,7 @@ export default function DispatchControl({
   const [showCreateOrigin, setShowCreateOrigin] = useState(false);
   const [showQuickOrder, setShowQuickOrder] = useState(false);
   const [showMap, setShowMap] = useState(false);
+  const [showQuoteCard, setShowQuoteCard] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!deliveryCompanyId) {
@@ -117,6 +120,11 @@ export default function DispatchControl({
           return;
         }
 
+        if (showQuoteCard) {
+          setShowQuoteCard(false);
+          return;
+        }
+
         if (showMap) {
           setShowMap(false);
         }
@@ -141,7 +149,13 @@ export default function DispatchControl({
     window.addEventListener("keydown", onKeyDown);
 
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showCreateOrigin, showQuickOrder, creatingOrigin, showMap]);
+  }, [
+    showCreateOrigin,
+    showQuickOrder,
+    creatingOrigin,
+    showMap,
+    showQuoteCard,
+  ]);
 
   const openCreateOriginModal = () => {
     setOriginError(null);
@@ -150,7 +164,7 @@ export default function DispatchControl({
   };
 
   const handleCancel = async (stop: string) => {
-    fetchtCancelDeliveryDispatchFinished(stop);
+    await fetchtCancelDeliveryDispatchFinished(stop);
   };
 
   const handleAssing = async (courierId: string, stopId: string) => {
@@ -244,6 +258,19 @@ export default function DispatchControl({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => setShowQuoteCard((prev) => !prev)}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs transition ${
+                showQuoteCard
+                  ? "border-cyan-500/30 bg-cyan-500/15 text-cyan-300"
+                  : "border-white/10 bg-white/[0.03] text-zinc-300 hover:bg-white/[0.07]"
+              }`}
+            >
+              {showQuoteCard ? <X size={13} /> : <Calculator size={13} />}
+              {showQuoteCard ? "Ocultar cotizador" : "Cotizador"}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowMap((prev) => !prev)}
               className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs transition ${
                 showMap
@@ -251,7 +278,7 @@ export default function DispatchControl({
                   : "border-white/10 bg-white/[0.03] text-zinc-300 hover:bg-white/[0.07]"
               }`}
             >
-              {showMap ? <X size={13} /> : <Map size={13} />}
+              {showMap ? <X size={13} /> : <></>}
               {showMap ? "Ocultar mapa" : "Ver mapa"}
             </button>
 
@@ -312,6 +339,50 @@ export default function DispatchControl({
         {/* RESUMEN */}
         <DispatchSummary data={data} loading={loading} />
 
+        {/* COTIZADOR RÁPIDO OPCIONAL */}
+        {/* MODAL: COTIZADOR RÁPIDO */}
+{showQuoteCard && (
+  <div
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="quick-quote-title"
+    className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/75 p-0 backdrop-blur-md sm:p-4 lg:p-6"
+    onClick={() => setShowQuoteCard(false)}
+  >
+    <div
+      className="flex h-[100dvh] w-full flex-col overflow-hidden border-white/10 bg-[#0b111a] shadow-2xl sm:h-auto sm:max-h-[92dvh] sm:max-w-4xl sm:rounded-2xl sm:border"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <header className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-5 py-4">
+        <div>
+          <h2
+            id="quick-quote-title"
+            className="text-base font-semibold text-white"
+          >
+            Cotizador de envíos
+          </h2>
+          <p className="mt-0.5 text-xs text-zinc-500">
+            Calculá tarifas y solicitá un cadete.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowQuoteCard(false)}
+          className="rounded-lg p-2 text-zinc-400 transition hover:bg-white/10 hover:text-white"
+          aria-label="Cerrar cotizador"
+        >
+          <X size={19} />
+        </button>
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6">
+        <QuickQuoteCard deliveryCompanyId={deliveryCompanyId} />
+      </div>
+    </div>
+  </div>
+)}
+
         {/* MAPA OPERATIVO OPCIONAL */}
         {showMap && (
           <section className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0d131d]">
@@ -340,7 +411,7 @@ export default function DispatchControl({
                 initialPosition={[-32.4846, -58.2329]}
                 selectedNodeId=""
                 deliveryCompanyId={deliveryCompanyId}
-                onNodeClick={(node) => {}}
+                onNodeClick={() => {}}
               />
             </div>
           </section>
