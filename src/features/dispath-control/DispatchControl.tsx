@@ -231,7 +231,7 @@ export default function DispatchControl({
 
   return (
     <main className="min-h-screen bg-[#090d14] text-zinc-100">
-      <DispatchHeader />
+      <DispatchHeader baseId={deliveryCompanyId} />
 
       <div className="mx-auto max-w-[1600px] space-y-3 px-3 py-3 sm:px-5 lg:px-6">
         {/* HEADER DE CONTROL */}
@@ -341,47 +341,47 @@ export default function DispatchControl({
 
         {/* COTIZADOR RÁPIDO OPCIONAL */}
         {/* MODAL: COTIZADOR RÁPIDO */}
-{showQuoteCard && (
-  <div
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="quick-quote-title"
-    className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/75 p-0 backdrop-blur-md sm:p-4 lg:p-6"
-    onClick={() => setShowQuoteCard(false)}
-  >
-    <div
-      className="flex h-[100dvh] w-full flex-col overflow-hidden border-white/10 bg-[#0b111a] shadow-2xl sm:h-auto sm:max-h-[92dvh] sm:max-w-4xl sm:rounded-2xl sm:border"
-      onClick={(event) => event.stopPropagation()}
-    >
-      <header className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-5 py-4">
-        <div>
-          <h2
-            id="quick-quote-title"
-            className="text-base font-semibold text-white"
+        {showQuoteCard && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="quick-quote-title"
+            className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/75 p-0 backdrop-blur-md sm:p-4 lg:p-6"
+            onClick={() => setShowQuoteCard(false)}
           >
-            Cotizador de envíos
-          </h2>
-          <p className="mt-0.5 text-xs text-zinc-500">
-            Calculá tarifas y solicitá un cadete.
-          </p>
-        </div>
+            <div
+              className="flex h-[100dvh] w-full flex-col overflow-hidden border-white/10 bg-[#0b111a] shadow-2xl sm:h-auto sm:max-h-[92dvh] sm:max-w-4xl sm:rounded-2xl sm:border"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <header className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-5 py-4">
+                <div>
+                  <h2
+                    id="quick-quote-title"
+                    className="text-base font-semibold text-white"
+                  >
+                    Cotizador de envíos
+                  </h2>
+                  <p className="mt-0.5 text-xs text-zinc-500">
+                    Calculá tarifas y solicitá un cadete.
+                  </p>
+                </div>
 
-        <button
-          type="button"
-          onClick={() => setShowQuoteCard(false)}
-          className="rounded-lg p-2 text-zinc-400 transition hover:bg-white/10 hover:text-white"
-          aria-label="Cerrar cotizador"
-        >
-          <X size={19} />
-        </button>
-      </header>
+                <button
+                  type="button"
+                  onClick={() => setShowQuoteCard(false)}
+                  className="rounded-lg p-2 text-zinc-400 transition hover:bg-white/10 hover:text-white"
+                  aria-label="Cerrar cotizador"
+                >
+                  <X size={19} />
+                </button>
+              </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6">
-        <QuickQuoteCard deliveryCompanyId={deliveryCompanyId} />
-      </div>
-    </div>
-  </div>
-)}
+              <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6">
+                <QuickQuoteCard deliveryCompanyId={deliveryCompanyId} />
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* MAPA OPERATIVO OPCIONAL */}
         {showMap && (
